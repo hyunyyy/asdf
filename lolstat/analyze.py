@@ -63,6 +63,9 @@ def analyze(match: dict, timeline: dict, puuid: str) -> dict:
             return "포탑/미니언"
         return sd.champ_name(by_pid[pid]["championName"])
 
+    def name(p):
+        return f"{p.get('riotIdGameName') or p.get('summonerName') or '?'}#{p.get('riotIdTagline', '')}"
+
     def cs(p):
         return p["totalMinionsKilled"] + p["neutralMinionsKilled"]
 
@@ -155,7 +158,7 @@ def analyze(match: dict, timeline: dict, puuid: str) -> dict:
             if mtype == "DRAGON":
                 label, code = f"{sd.DRAGONS.get(e.get('monsterSubType'), '')} 드래곤".strip(), "D"
             else:
-                label, code = sd.MONSTERS.get(mtype, mtype), {"HORDE": "G", "RIFTHERALD": "H", "BARON_NASHOR": "B"}.get(mtype, "?")
+                label, code = sd.MONSTERS.get(mtype, mtype), {"HORDE": "G", "RIFTHERALD": "H", "BARON_NASHOR": "B", "ATAKHAN": "A"}.get(mtype, "?")
             prev = objectives[-1] if objectives else None
             if mtype == "HORDE" and prev and prev["code"] == "G" and prev["taker"] == taker and e["timestamp"] - prev["ms"] < 60000:
                 prev["count"] += 1
@@ -259,7 +262,7 @@ def analyze(match: dict, timeline: dict, puuid: str) -> dict:
 
     # ---------- 스코어보드 ----------
     def row(p):
-        return {"champ": sd.champ_name(p["championName"]), "name": f"{p['riotIdGameName']}#{p['riotIdTagline']}",
+        return {"champ": sd.champ_name(p["championName"]), "name": name(p),
                 "pos": sd.POSITIONS.get(p["teamPosition"], "-"), "k": p["kills"], "d": p["deaths"], "a": p["assists"],
                 "cs": cs(p), "gold": p["goldEarned"], "dmg": p["totalDamageDealtToChampions"], "vision": p["visionScore"],
                 "level": p["champLevel"], "is_me": p["participantId"] == me_id, "is_opp": p["participantId"] == opp_id}
@@ -275,11 +278,11 @@ def analyze(match: dict, timeline: dict, puuid: str) -> dict:
         "win": me["win"], "result": "승리" if me["win"] else "패배",
         "champion": sd.champ_name(me["championName"]), "position": sd.POSITIONS.get(me["teamPosition"], "-"),
         "side": "블루" if my_team == 100 else "레드",
-        "name": f"{me['riotIdGameName']}#{me['riotIdTagline']}",
+        "name": name(me),
     }
     return {
         "meta": meta, "stats": stats,
-        "opp": {"champion": champ(opp_id), "name": f"{opp['riotIdGameName']}#{opp['riotIdTagline']}"} if opp else None,
+        "opp": {"champion": champ(opp_id), "name": name(opp)} if opp else None,
         "lane": lane_rows, "lane_verdict": lane_verdict, "series": series,
         "deaths": deaths, "kills": my_kills, "objectives": objectives, "obj_summary": obj_summary,
         "build": build, "highlights": highlights, "flow": flow,
@@ -396,8 +399,8 @@ def _highlights(series, deaths, my_kills, objectives, build, dead_spans, dur):
 
     # 3) 라인 주도권 변화
     lane = [(s["t"], s["lane"]) for s in series if "lane" in s and s["t"] <= dur / 60]
-    if lane:
-        early = [x for x in lane if x[0] <= 16]
+    early = [x for x in lane if x[0] <= 16]
+    if early:
         best = max(early, key=lambda x: x[1])
         worst = min(early, key=lambda x: x[1])
         if best[1] >= 400 and worst[1] <= -400:

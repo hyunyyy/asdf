@@ -6,8 +6,19 @@ Riot API 기반 개인용 단판 분석 도구. 지금은 **목업 단계**로, 
 
 ```bash
 pip install -r requirements.txt
-python build_mock.py      # 가짜 경기 6판 생성 → reports/index.html
+
+# 목업 (API 키 없이 화면 확인)
+python build_mock.py                      # → reports/mock/index.html
+
+# 실제 내 경기
+echo RIOT_API_KEY=RGAPI-... > .env        # https://developer.riotgames.com 에서 발급
+python fetch.py "닉네임#KR1"               # 최근 20판 → reports/index.html
+python fetch.py "닉네임#KR1" -n 50 -q 420  # 솔랭만 50판
 ```
+
+- 한 번 받은 경기는 `data/riot/matches/`에 저장되고 다시 받지 않는다 (새 경기만 호출).
+- 호출 제한(1초 20회, 2분 100회)을 지키도록 자동으로 기다린다.
+- 챔피언/아이템/룬 한글 이름은 Data Dragon(ko_KR)에서 받아오고, 접속이 안 되면 내장 표를 쓴다.
 
 ## 구조
 
@@ -18,9 +29,11 @@ lolstat/
   charts.py       골드 흐름 SVG 차트
   llm_text.py     LLM 복붙용 텍스트 (짧게/상세)
   render.py       HTML 생성 (jinja2)
+  riot.py         Riot API 클라이언트 (호출 제한, 캐시)
   static_data.py  한글 이름표, 부활시간 등 (임시 → 나중에 Data Dragon)
 templates/        HTML 템플릿, CSS
 build_mock.py     목업 실행 스크립트
+fetch.py          실제 경기 받아서 리포트 생성
 ```
 
 데이터 흐름: `경기 JSON + 타임라인 JSON → analyze() → render_match() → reports/{matchId}.html`
@@ -40,6 +53,6 @@ API에서 받아온 JSON을 넣기만 하면 된다.
 
 ## 다음 단계
 
-1. `fetch.py`: Riot ID → PUUID → 매치 ID 목록 → 새 경기만 받아서 `data/`에 캐시
-2. `static_data.py`를 Data Dragon(ko_KR) 데이터로 교체, 챔피언 아이콘 표시
+1. 실제 데이터로 검증하며 분석 규칙 다듬기
+2. 챔피언 아이콘 표시 (Data Dragon 이미지)
 3. 여러 판 경향 분석

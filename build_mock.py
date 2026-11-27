@@ -13,13 +13,13 @@ from lolstat.render import render_index, render_match, summary
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data" / "mock"
-REPORTS = ROOT / "reports"
+REPORTS = ROOT / "reports" / "mock"
 ME = {"puuid": "mock-puuid-me", "name": "테스트소환사", "tag": "KR1"}
 
 
 def main(n: int = 6) -> None:
     DATA.mkdir(parents=True, exist_ok=True)
-    REPORTS.mkdir(exist_ok=True)
+    REPORTS.mkdir(parents=True, exist_ok=True)
     now = int(time.time() * 1000)
     rows = []
     for seed in range(1, n + 1):

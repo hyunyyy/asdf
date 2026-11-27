@@ -85,3 +85,57 @@ def respawn_seconds(level: int, minute: float) -> float:
     base = _BASE_RESPAWN[max(1, min(18, level)) - 1]
     scale = 1 + min(0.5, max(0.0, minute - 15) * 0.0425)
     return base * scale
+
+
+# ---------- Data Dragon (ko_KR) ----------
+DDRAGON = "https://ddragon.leagueoflegends.com"
+
+
+def load_ddragon(cache_dir, version: str | None = None) -> str | None:
+    """Data Dragon에서 한글 이름을 받아 위 표들을 덮어쓴다. 실패하면 None (내장 표 사용)."""
+    import json
+    from pathlib import Path
+
+    import requests
+
+    cache_dir = Path(cache_dir)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+
+    def fetch(name, url):
+        path = cache_dir / name
+        if path.exists():
+            return json.loads(path.read_text(encoding="utf-8"))
+        r = requests.get(url, timeout=20)
+        r.raise_for_status()
+        path.write_text(r.text, encoding="utf-8")
+        return r.json()
+
+    try:
+        if not version:
+            version = requests.get(f"{DDRAGON}/api/versions.json", timeout=20).json()[0]
+        base = f"{DDRAGON}/cdn/{version}/data/ko_KR"
+        champs = fetch(f"{version}_champion.json", f"{base}/champion.json")["data"]
+        items = fetch(f"{version}_item.json", f"{base}/item.json")["data"]
+        runes = fetch(f"{version}_runes.json", f"{base}/runesReforged.json")
+        spells = fetch(f"{version}_summoner.json", f"{base}/summoner.json")["data"]
+    except Exception as e:  # 네트워크 차단 등
+        print(f"  Data Dragon 사용 불가 ({type(e).__name__}) → 내장 이름표 사용")
+        return None
+
+    CHAMPIONS.update({cid: c["name"] for cid, c in champs.items()})
+    CHAMPIONS["FiddleSticks"] = CHAMPIONS.get("Fiddlesticks", "피들스틱")  # 경기 데이터 쪽 표기 차이
+    for iid, it in items.items():
+        iid = int(iid)
+        ITEMS[iid] = it["name"]
+        tags, total = it.get("tags", []), it.get("gold", {}).get("total", 0)
+        if "Boots" in tags and "into" not in it and total > 300:
+            BOOTS.add(iid)
+        elif "into" not in it and total >= 2000 and "Consumable" not in tags:
+            COMPLETED_ITEMS.add(iid)
+    for style in runes:
+        RUNE_STYLES[style["id"]] = style["name"]
+        for slot in style["slots"]:
+            for rune in slot["runes"]:
+                RUNES[rune["id"]] = rune["name"]
+    SPELLS.update({int(s["key"]): s["name"] for s in spells.values()})
+    return version
