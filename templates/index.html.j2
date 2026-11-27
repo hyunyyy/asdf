@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>내 전적 분석</title>
+<style>{% include "style.css" %}</style>
+</head>
+<body>
+<main class="wrap">
+  <h1 class="page-title">최근 경기</h1>
+  <p class="notice">{{ player }}{% if mock %} · <b>목업 데이터</b> (가짜 경기로 화면만 확인하는 단계){% endif %}</p>
+  <ul class="matches">
+    {% for m in matches %}
+    <li class="{{ 'win' if m.win else 'loss' }}">
+      <a href="{{ m.file }}" class="{{ 'win' if m.win else 'loss' }}">
+        <span class="bar"></span>
+        <span class="avatar sm">{{ m.champion[0] }}</span>
+        <span><span class="r">{{ m.result }}</span> <span class="small">{{ m.duration }}</span><br><span class="c">{{ m.champion }}</span> <span class="small">{{ m.position }}</span></span>
+        <span class="num"><b>{{ m.k }}/{{ m.d }}/{{ m.a }}</b><br><span class="small">CS {{ m.cs }} ({{ '%.1f' % m.cspm }})</span></span>
+        <span class="hide-sm small">vs {{ m.opp }}<br>{{ m.queue }}</span>
+        <span class="small num" style="text-align:right">{{ m.date }}</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</main>
+</body>
+</html>
