@@ -31,7 +31,7 @@
 
   {% if lane %}
   <section class="card">
-    <h2>맞라이너 비교 <small>나 − {{ opp.champion }}</small></h2>
+    <h2>{{ meta.opp_label }} 비교 <small>나 − {{ opp.champion }}</small></h2>
     {% if lane_verdict %}
     <div class="verdict">
       <span class="pill {{ lane_verdict.tone }}">{{ lane_verdict.text }}</span>
@@ -53,11 +53,44 @@
   </section>
   {% endif %}
 
+  {% if jungle %}{% set j = jungle %}
+  <section class="card">
+    <h2>정글 지표 <small>초반 = 14분 전</small></h2>
+    <div class="jg-grid">
+      <div><div class="k">초반 킬관여</div>
+        <div class="v num">{% if j.early_kp is not none %}{{ '%.0f' % (j.early_kp * 100) }}%{% else %}-{% endif %}</div>
+        <div class="s">{{ j.early_kills }} / 팀 {{ j.early_team_kills }}킬{% if j.first_kill_t %} · 첫 관여 {{ j.first_kill_t }}{% endif %}</div></div>
+      <div><div class="k">오브젝트 참여</div>
+        <div class="v num">{{ j.obj_involved }} / {{ j.obj_ours }}</div>
+        <div class="s">아군이 잡은 몬스터 중 참여</div></div>
+      <div><div class="k">적 오브젝트</div>
+        <div class="v num">{{ j.obj_theirs }}</div>
+        <div class="s">그중 {{ j.obj_lost_dead }}개는 내가 죽어 있을 때</div></div>
+      <div><div class="k">정글몹</div>
+        <div class="v num">{{ j.camps }}{% if j.opp_camps is not none %} <span class="faint">vs {{ j.opp_camps }}</span>{% endif %}</div>
+        <div class="s">처치한 중립 몬스터 수</div></div>
+      {% if j.at4 %}<div><div class="k">4분 시점</div>
+        <div class="v num">Lv{{ j.at4.level }}{% if j.at4.opp_level is defined %} <span class="faint">vs Lv{{ j.at4.opp_level }}</span>{% endif %}</div>
+        <div class="s">정글 CS {{ j.at4.camps }}{% if j.at4.opp_camps is defined %} vs {{ j.at4.opp_camps }}{% endif %} · 첫 정글링 속도</div></div>{% endif %}
+    </div>
+    <div class="jg-lanes">
+      <div><div class="sec-title">내 초반 관여 위치</div>
+        {% for lane, n in j.by_lane.items() %}<div class="bar-row"><span>{{ lane }}</span>
+          <span class="bar-track"><span class="bar-fill ally" style="width: {{ (n / ([j.by_lane.values() | max, 1] | max) * 100) | round }}%"></span></span><b class="num">{{ n }}</b></div>{% endfor %}
+      </div>
+      <div><div class="sec-title">상대 정글 갱 성공 (아군 피해)</div>
+        {% for lane, n in j.enemy_ganks.items() %}<div class="bar-row"><span>{{ lane }}</span>
+          <span class="bar-track"><span class="bar-fill enemy" style="width: {{ (n / ([j.enemy_ganks.values() | max, 1] | max) * 100) | round }}%"></span></span><b class="num">{{ n }}</b></div>{% endfor %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
   <section class="card">
     <h2>골드 흐름 <small>점에 마우스를 올리면 수치가 보여요</small></h2>
     <div class="legend">
       <span><i class="sw-team"></i>팀 골드 격차 (위 = 아군 우세)</span>
-      {% if opp %}<span><i class="sw-lane"></i>맞라이너 골드 격차</span>{% endif %}
+      {% if opp %}<span><i class="sw-lane"></i>{{ meta.opp_label }} 골드 격차</span>{% endif %}
       <span><i class="sw-death"></i>내 데스</span>
     </div>
     <div class="chart-wrap">{{ chart | safe }}</div>
@@ -88,7 +121,7 @@
         <div class="li-main">
           <div class="li-title">{{ d.kind }} · {{ d.where }}{% if d.expensive %}<span class="badge">비싼 데스</span>{% endif %}</div>
           <div class="li-sub">처치: {{ d.killer }}{% if d.helpers %} (+{{ d.helpers | join(', ') }}){% endif %}
-            {% if d.by_opp %}· 맞라이너 관여{% endif %} · 약 {{ d.dead_for }}초 사망</div>
+            {% if d.by_opp %}· {{ meta.opp_label }} 관여{% endif %} · 약 {{ d.dead_for }}초 사망</div>
           {% if d.losses or d.shutdown %}<div class="chips">
             {% for l in d.losses %}<span class="chip bad">{{ l }}</span>{% endfor %}
             {% if d.shutdown %}<span class="chip bad">현상금 {{ d.shutdown }}골드 헌납</span>{% endif %}

@@ -32,11 +32,26 @@ def build_text(a: dict, detail: bool = False) -> str:
           f"- 시야점수 {s['vision']} (분당 {s['vspm']:.2f}, {s['vision_rank']}위), 제어와드 {s['control_wards']}개", ""]
 
     if a["lane"]:
-        L += [f"## 맞라이너 비교 (나 − {a['opp']['champion']})", "| 시점 | CS | 골드 | 레벨 |", "|---|---|---|---|"]
+        L += [f"## {m['opp_label']} 비교 (나 − {a['opp']['champion']})", "| 시점 | CS | 골드 | 레벨 |", "|---|---|---|---|"]
         for r in a["lane"]:
             L.append(f"| {r['label']} | {_sign(r['cs'])} | {_sign(r['gold'])} | {_sign(r['level'])} |")
         if a["lane_verdict"]:
             L.append(f"- 요약: {a['lane_verdict']['text']}")
+        L.append("")
+
+    j = a.get("jungle")
+    if j:
+        L.append("## 정글 지표 (초반 = 14분 전)")
+        if j["early_kp"] is not None:
+            L.append(f"- 초반 킬관여 {j['early_kp']:.0%} ({j['early_kills']}/{j['early_team_kills']})"
+                     + (f", 첫 관여 {j['first_kill_t']}" if j["first_kill_t"] else ""))
+        L.append("- 초반 관여 위치: " + ", ".join(f"{k} {v}" for k, v in j["by_lane"].items()))
+        L.append("- 상대 정글 갱 성공(아군 사망): " + ", ".join(f"{k} {v}" for k, v in j["enemy_ganks"].items()))
+        L.append(f"- 아군 오브젝트 참여 {j['obj_involved']}/{j['obj_ours']}, 적 오브젝트 {j['obj_theirs']}개 (내가 죽어 있을 때 {j['obj_lost_dead']}개)")
+        if j["at4"]:
+            c = j["at4"]
+            L.append(f"- 4분 시점: Lv{c['level']} 정글CS {c['camps']}"
+                     + (f" vs 상대 Lv{c['opp_level']} 정글CS {c['opp_camps']}" if "opp_level" in c else ""))
         L.append("")
 
     o = a["obj_summary"]
@@ -70,7 +85,7 @@ def build_text(a: dict, detail: bool = False) -> str:
     L.append("")
 
     if detail:
-        L.append("## 분당 골드 격차 (팀 / 맞라이너)")
+        L.append(f"## 분당 골드 격차 (팀 / {m['opp_label']})")
         L.append(", ".join(f"{x['t']:.0f}분 {_sign(x['team'])}/{_sign(x.get('lane', 0))}"
                            for x in a["series"] if x["t"] > 0 and round(x["t"]) % 2 == 0))
         L.append("")
@@ -80,7 +95,7 @@ def build_text(a: dict, detail: bool = False) -> str:
         L += ["## 10인 기록", "| 팀 | 챔피언 | 포지션 | KDA | CS | 골드 | 딜량 | 시야 |", "|---|---|---|---|---|---|---|---|"]
         for team, rows in (("아군", a["allies"]), ("적", a["enemies"])):
             for r in rows:
-                name = r["champ"] + (" (나)" if r["is_me"] else " (맞라이너)" if r["is_opp"] else "")
+                name = r["champ"] + (" (나)" if r["is_me"] else f" ({m['opp_label']})" if r["is_opp"] else "")
                 L.append(f"| {team} | {name} | {r['pos']} | {r['k']}/{r['d']}/{r['a']} | {r['cs']} | {r['gold']:,} | {r['dmg']:,} | {r['vision']} |")
         L.append("")
 

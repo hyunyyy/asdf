@@ -53,7 +53,7 @@ def gold_chart(a: dict) -> str:
 
     # 데이터 점 (hover 툴팁)
     for s in series:
-        tip = f"{s['t']:.0f}분 · 팀 {s['team']:+,}" + (f" · 맞라이너 {s['lane']:+,}" if "lane" in s else "")
+        tip = f"{s['t']:.0f}분 · 팀 {s['team']:+,}" + (f" · {a['meta']['opp_label']} {s['lane']:+,}" if "lane" in s else "")
         out.append(f'<circle class="pt" cx="{X(s["t"]):.1f}" cy="{Y(s["team"]):.1f}" r="5"><title>{escape(tip)}</title></circle>')
 
     # 트랙: 킬/데스, 오브젝트

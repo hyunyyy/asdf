@@ -200,16 +200,18 @@ def analyze(match: dict, timeline: dict, puuid: str) -> dict:
         killer = e["killerId"]
         involved = [x for x in [killer, *e.get("assistingParticipantIds", [])] if x]
         where = region(e.get("position"), my_team)
-        nearby = [k for k in kills if abs(k["timestamp"] - t) <= 15000]
-        ally_dead = sum(1 for k in nearby if by_pid[k["victimId"]]["teamId"] == my_team)
-        enemy_dead = sum(1 for k in nearby if by_pid[k["victimId"]]["teamId"] == en_team)
+        fight = _same_fight(e, kills)
+        ally_dead = sum(1 for k in fight if by_pid[k["victimId"]]["teamId"] == my_team)
+        enemy_dead = sum(1 for k in fight if by_pid[k["victimId"]]["teamId"] == en_team)
         if not killer:
             kind = "처형 (포탑/미니언)"
-        elif len(nearby) >= 3:
+        elif len(fight) >= 3:
             kind = f"교전 (아군 {ally_dead} : 적 {enemy_dead})"
+        elif enemy_dead >= 1:
+            kind = "맞교환 (1 : 1)"
         elif len(involved) == 1:
             kind = "솔킬"
-        elif enemy_jg in involved and t < 15 * 60000 and "라인" in where:
+        elif enemy_jg in involved and t < 15 * 60000 and ("라인" in where or "강" in where):
             kind = "갱킹"
         else:
             kind = f"{len(involved)}명에게 끊김"
@@ -235,8 +237,14 @@ def analyze(match: dict, timeline: dict, puuid: str) -> dict:
     # ---------- 빌드 ----------
     build = _build(events, me, me_id, dead_spans)
 
+    position = me["teamPosition"]
+    opp_label = "상대 정글" if position == "JUNGLE" else "맞라이너"
+    jungle = None
+    if position == "JUNGLE":
+        jungle = _jungle(kills, objectives, frames, by_pid, me, opp, my_team, enemy_jg, region, frame_near, pf)
+
     # ---------- 주목할 장면 ----------
-    highlights = _highlights(series, deaths, my_kills, objectives, build, dead_spans, dur)
+    highlights = _highlights(series, deaths, my_kills, objectives, build, dead_spans, dur, position, opp_label)
 
     # ---------- 전체 사건 흐름 (상세 텍스트용) ----------
     flow = []
@@ -244,7 +252,7 @@ def analyze(match: dict, timeline: dict, puuid: str) -> dict:
         if e["type"] == "CHAMPION_KILL":
             victim_team = by_pid[e["victimId"]]["teamId"]
             side = "적" if victim_team == my_team else "아군"
-            mark = lambda pid: champ(pid) + ("(나)" if pid == me_id else "(맞라이너)" if pid == opp_id else "")
+            mark = lambda pid: champ(pid) + ("(나)" if pid == me_id else f"({opp_label})" if pid == opp_id else "")
             helpers = [mark(x) for x in e.get("assistingParticipantIds", [])]
             flow.append({"ms": e["timestamp"], "text": f"[{side}] {mark(e['killerId'])} → {mark(e['victimId'])} 처치"
                          + (f" (도움: {', '.join(helpers)})" if helpers else "")
@@ -278,14 +286,14 @@ def analyze(match: dict, timeline: dict, puuid: str) -> dict:
         "win": me["win"], "result": "승리" if me["win"] else "패배",
         "champion": sd.champ_name(me["championName"]), "position": sd.POSITIONS.get(me["teamPosition"], "-"),
         "side": "블루" if my_team == 100 else "레드",
-        "name": name(me),
+        "name": name(me), "opp_label": opp_label, "is_jungle": position == "JUNGLE",
     }
     return {
         "meta": meta, "stats": stats,
         "opp": {"champion": champ(opp_id), "name": name(opp)} if opp else None,
         "lane": lane_rows, "lane_verdict": lane_verdict, "series": series,
         "deaths": deaths, "kills": my_kills, "objectives": objectives, "obj_summary": obj_summary,
-        "build": build, "highlights": highlights, "flow": flow,
+        "build": build, "highlights": highlights, "flow": flow, "jungle": jungle,
         "allies": [row(p) for p in sorted(allies, key=pos_key)],
         "enemies": [row(p) for p in sorted(enemies, key=pos_key)],
     }
@@ -368,7 +376,7 @@ def _build(events, me, me_id, dead_spans):
     }
 
 
-def _highlights(series, deaths, my_kills, objectives, build, dead_spans, dur):
+def _highlights(series, deaths, my_kills, objectives, build, dead_spans, dur, position, opp_label):
     cands = []
 
     # 1) 1분 사이 팀 골드 격차가 크게 움직인 구간
@@ -406,13 +414,14 @@ def _highlights(series, deaths, my_kills, objectives, build, dead_spans, dur):
         if best[1] >= 400 and worst[1] <= -400:
             first, second = sorted([best, worst])
             tone = "bad" if first == best else "good"
-            cands.append({"ms": second[0] * 60000, "tone": tone, "score": 2.5, "title": "라인 주도권 역전",
-                          "detail": f"맞라이너 대비 {fmt_t(first[0] * 60000)} {first[1]:+,} → {fmt_t(second[0] * 60000)} {second[1]:+,}"})
+            cands.append({"ms": second[0] * 60000, "tone": tone, "score": 2.5,
+                          "title": "정글 주도권 역전" if position == "JUNGLE" else "라인 주도권 역전",
+                          "detail": f"{opp_label} 대비 {fmt_t(first[0] * 60000)} {first[1]:+,} → {fmt_t(second[0] * 60000)} {second[1]:+,}"})
 
     # 4) CS 손실 구간
     deltas = [(series[i]["t"], series[i]["me_cs"] - series[i - 1]["me_cs"]) for i in range(1, len(series))]
     laning = [d for t, d in deltas if 3 <= t <= 20]
-    if len(laning) >= 4:
+    if len(laning) >= 4 and position not in ("JUNGLE", "UTILITY"):  # 정글/서폿은 CS가 들쭉날쭉해서 제외
         base = median(laning)
         low = [(t, d) for t, d in deltas if 3 <= t <= 20 and d < base * 0.55]
         groups = []
@@ -448,3 +457,67 @@ def _highlights(series, deaths, my_kills, objectives, build, dead_spans, dur):
     for c in picked:
         c["t"] = fmt_t(c["ms"])
     return sorted(picked, key=lambda c: c["ms"])
+
+
+def _same_fight(e, kills, window=10000, radius=2500):
+    """같은 싸움으로 볼 킬들: 10초 안 + 2500 거리 안 (자기 자신 포함)."""
+    pos = e.get("position")
+
+    def close(k):
+        if abs(k["timestamp"] - e["timestamp"]) > window:
+            return False
+        p2 = k.get("position")
+        return not pos or not p2 or (p2["x"] - pos["x"]) ** 2 + (p2["y"] - pos["y"]) ** 2 < radius ** 2
+
+    return [k for k in kills if close(k)]
+
+
+def _lane_bucket(where: str) -> str:
+    for key in ("탑", "미드", "봇"):
+        if where.startswith(key + " 라인"):
+            return key
+    return "정글·강"
+
+
+def _jungle(kills, objectives, frames, by_pid, me, opp, my_team, enemy_jg, region, frame_near, pf):
+    """정글 전용 지표."""
+    me_id = me["participantId"]
+    EARLY = 14 * 60000
+    early_team_kills = [k for k in kills if k["timestamp"] < EARLY and by_pid[k["victimId"]]["teamId"] != my_team]
+    my_early = [k for k in early_team_kills if me_id in (k["killerId"], *k.get("assistingParticipantIds", []))]
+    by_lane = {"탑": 0, "미드": 0, "봇": 0, "정글·강": 0}
+    for k in my_early:
+        by_lane[_lane_bucket(region(k.get("position"), my_team))] += 1
+
+    enemy_ganks = {"탑": 0, "미드": 0, "봇": 0}
+    for k in kills:
+        if (k["timestamp"] < EARLY and by_pid[k["victimId"]]["teamId"] == my_team and k["victimId"] != me_id
+                and enemy_jg in (k["killerId"], *k.get("assistingParticipantIds", []))):
+            lane = _lane_bucket(region(k.get("position"), my_team))
+            if lane in enemy_ganks:
+                enemy_ganks[lane] += 1
+
+    monsters = [o for o in objectives if o["kind"] == "monster"]
+    ours = [o for o in monsters if o["taker"] == "ally"]
+    theirs = [o for o in monsters if o["taker"] == "enemy"]
+
+    clear = None
+    f4 = frame_near(4 * 60000)
+    if f4:
+        a = pf(f4, me_id)
+        clear = {"level": a["level"], "camps": a["jungleMinionsKilled"]}
+        if opp:
+            b = pf(f4, opp["participantId"])
+            clear.update(opp_level=b["level"], opp_camps=b["jungleMinionsKilled"])
+
+    first = min((k["timestamp"] for k in my_early), default=None)
+    return {
+        "early_kp": len(my_early) / len(early_team_kills) if early_team_kills else None,
+        "early_kills": len(my_early), "early_team_kills": len(early_team_kills),
+        "first_kill_t": fmt_t(first) if first is not None else None,
+        "by_lane": by_lane, "enemy_ganks": enemy_ganks,
+        "obj_ours": len(ours), "obj_involved": sum(1 for o in ours if o["involved"]),
+        "obj_theirs": len(theirs), "obj_lost_dead": sum(1 for o in theirs if o["me_dead"]),
+        "camps": me["neutralMinionsKilled"], "opp_camps": opp["neutralMinionsKilled"] if opp else None,
+        "at4": clear,
+    }

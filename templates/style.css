@@ -191,3 +191,21 @@ textarea { width: 100%; min-height: 340px; padding: 12px; font: 13px/1.5 ui-mono
   .matches a { grid-template-columns: 6px 34px 1fr auto; }
   .matches .hide-sm { display: none; }
 }
+
+/* 정글 지표 */
+.jg-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+@media (max-width: 860px) { .jg-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 480px) { .jg-grid { grid-template-columns: repeat(2, 1fr); } }
+.jg-grid > div { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+.jg-grid .k { font-size: 12px; color: var(--ink-2); }
+.jg-grid .v { font-size: 19px; font-weight: 700; margin-top: 2px; }
+.jg-grid .v .faint { font-size: 14px; font-weight: 500; }
+.jg-grid .s { font-size: 12px; color: var(--ink-3); margin-top: 1px; }
+.jg-lanes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; }
+@media (max-width: 560px) { .jg-lanes { grid-template-columns: 1fr; } }
+.bar-row { display: grid; grid-template-columns: 52px 1fr 24px; align-items: center; gap: 8px; font-size: 13px; margin: 5px 0; }
+.bar-row b { text-align: right; }
+.bar-track { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.bar-fill { display: block; height: 100%; border-radius: 4px; }
+.bar-fill.ally { background: var(--ally); }
+.bar-fill.enemy { background: var(--enemy); }
