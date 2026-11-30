@@ -201,6 +201,19 @@ def analyze(match: dict, timeline: dict, puuid: str) -> dict:
         involved = [x for x in [killer, *e.get("assistingParticipantIds", [])] if x]
         where = region(e.get("position"), my_team)
         fight = _same_fight(e, kills)
+        # 같은 싸움에 기록이 남은 아군/적 (킬·도움·사망). 기록이 없으면 근처에 있었어도 안 보인다.
+        near_allies, near_enemies = [], set()
+        for k in fight:
+            for pid in [k["killerId"], *k.get("assistingParticipantIds", []), k["victimId"]]:
+                if not pid or pid == me_id:
+                    continue
+                if by_pid[pid]["teamId"] == my_team:
+                    if pid not in near_allies:
+                        near_allies.append(pid)
+                else:
+                    near_enemies.add(pid)
+        prior = [k for k in kills if t - 20000 <= k["timestamp"] < t
+                 and by_pid[k["victimId"]]["teamId"] == my_team and k["victimId"] != me_id]
         ally_dead = sum(1 for k in fight if by_pid[k["victimId"]]["teamId"] == my_team)
         enemy_dead = sum(1 for k in fight if by_pid[k["victimId"]]["teamId"] == en_team)
         if not killer:
@@ -224,6 +237,9 @@ def analyze(match: dict, timeline: dict, puuid: str) -> dict:
             "ms": t, "t": fmt_t(t), "where": where, "kind": kind,
             "killer": champ(killer), "helpers": [champ(x) for x in involved if x != killer],
             "by_opp": opp_id in involved, "shutdown": e.get("shutdownBounty", 0),
+            "allies": [champ(x) for x in near_allies], "enemies_n": len(near_enemies | set(involved)),
+            "prior": [{"champ": champ(k["victimId"]), "sec": round((t - k["timestamp"]) / 1000),
+                       "where": region(k.get("position"), my_team)} for k in prior],
             "losses": losses, "expensive": bool(losses), "dead_for": round((respawn - t) / 1000),
         })
 
@@ -400,7 +416,10 @@ def _highlights(series, deaths, my_kills, objectives, build, dead_spans, dur, po
         if d["expensive"]:
             cands.append({"ms": d["ms"], "tone": "bad", "score": 2 + len(d["losses"]),
                           "title": "비싼 데스",
-                          "detail": f"{d['where']}에서 {d['kind']} → 60초 안에 {', '.join(d['losses'])}"})
+                          "detail": f"{d['where']}에서 {d['kind']}"
+                                    + (f", 주변 아군 {', '.join(d['allies'])}" if d["allies"] else ", 주변 아군 기록 없음")
+                                    + (f", 직전에 {', '.join(p['champ'] for p in d['prior'])} 먼저 사망" if d["prior"] else "")
+                                    + f" → 60초 안에 {', '.join(d['losses'])}"})
         elif d["shutdown"] >= 300:
             cands.append({"ms": d["ms"], "tone": "bad", "score": 1.8, "title": "현상금 헌납",
                           "detail": f"{d['where']}에서 사망, 상대가 현상금 {d['shutdown']}골드 획득"})

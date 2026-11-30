@@ -113,7 +113,7 @@
   </section>
 
   <section class="card">
-    <h2>내 데스 {{ deaths | length }}회 <small>{{ deaths | selectattr('expensive') | list | length }}회는 직후 오브젝트 손실</small></h2>
+    <h2>내 데스 {{ deaths | length }}회 <small>{{ deaths | selectattr('expensive') | list | length }}회는 직후 오브젝트 손실 · 주변 아군은 같은 싸움에서 킬·도움·사망 기록이 있는 아군만</small></h2>
     {% if deaths %}
     <ul class="list">
       {% for d in deaths %}
@@ -122,6 +122,8 @@
           <div class="li-title">{{ d.kind }} · {{ d.where }}{% if d.expensive %}<span class="badge">비싼 데스</span>{% endif %}</div>
           <div class="li-sub">처치: {{ d.killer }}{% if d.helpers %} (+{{ d.helpers | join(', ') }}){% endif %}
             {% if d.by_opp %}· {{ meta.opp_label }} 관여{% endif %} · 약 {{ d.dead_for }}초 사망</div>
+          <div class="li-sub">주변 아군: {% if d.allies %}{{ d.allies | join(', ') }}{% else %}<b>기록 없음</b>{% endif %} · 관여한 적 {{ d.enemies_n }}명</div>
+          {% if d.prior %}<div class="chips">{% for p in d.prior %}<span class="chip">직전 아군 사망: {{ p.champ }} ({{ p.sec }}초 전, {{ p.where }})</span>{% endfor %}</div>{% endif %}
           {% if d.losses or d.shutdown %}<div class="chips">
             {% for l in d.losses %}<span class="chip bad">{{ l }}</span>{% endfor %}
             {% if d.shutdown %}<span class="chip bad">현상금 {{ d.shutdown }}골드 헌납</span>{% endif %}

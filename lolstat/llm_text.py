@@ -62,6 +62,9 @@ def build_text(a: dict, detail: bool = False) -> str:
     for i, d in enumerate(a["deaths"], 1):
         who = d["killer"] + (f"+{'+'.join(d['helpers'])}" if d["helpers"] else "")
         line = f"{i}. {d['t']} {d['where']} — {d['kind']}, 처치: {who}"
+        line += f" / 주변 아군: {', '.join(d['allies']) if d['allies'] else '기록 없음'}, 관여한 적 {d['enemies_n']}명"
+        if d["prior"]:
+            line += " / 직전 아군 사망: " + ", ".join(f"{p['champ']}({p['sec']}초 전 {p['where']})" for p in d["prior"])
         if d["losses"]:
             line += f" → 60초 안에 {', '.join(d['losses'])}"
         if d["shutdown"]:
@@ -101,5 +104,6 @@ def build_text(a: dict, detail: bool = False) -> str:
 
     L += ["## 데이터 한계",
           "- Riot API 기록 기반이라 스킬 적중, 시야 상황, 정확한 동선은 알 수 없음",
-          "- 위치는 사건 발생 지점과 1분 단위 스냅샷뿐이라 대략적임. 부활 시간은 추정값"]
+          "- 위치는 사건 발생 지점과 1분 단위 스냅샷뿐이라 대략적임. 부활 시간은 추정값",
+          "- '주변 아군'은 같은 싸움(10초·근거리)에서 킬/도움/사망 기록이 있는 아군만 셈. 기록 없이 근처에 있던 아군은 안 잡힘"]
     return "\n".join(L)
