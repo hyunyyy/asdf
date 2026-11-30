@@ -15,7 +15,7 @@ CHAMPIONS = {
 POSITIONS = {"TOP": "탑", "JUNGLE": "정글", "MIDDLE": "미드", "BOTTOM": "원딜", "UTILITY": "서포터"}
 POSITION_ORDER = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]
 
-QUEUES = {420: "솔로랭크", 440: "자유랭크", 400: "일반", 430: "일반", 450: "칼바람 나락"}
+QUEUES = {420: "솔로랭크", 440: "자유랭크", 400: "일반 (드래프트)", 430: "일반", 480: "신속 대전", 490: "빠른 대전", 450: "칼바람 나락"}
 
 ITEMS = {
     # 시작 / 소모품 / 장신구
